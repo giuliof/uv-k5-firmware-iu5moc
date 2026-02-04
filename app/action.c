@@ -624,7 +624,7 @@ void ACTION_BackLightOnDemand(void)
             gEeprom.BACKLIGHT_TIME = 61;
         }
     }
-    
+
     BACKLIGHT_TurnOn();
 }
 
