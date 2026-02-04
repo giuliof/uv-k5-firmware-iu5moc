@@ -47,6 +47,8 @@
 #include "ui/ui.h"
 #include <stdlib.h>
 
+static void processKeyFunction(const KEY_Code_t Key, const bool beep, bool held);
+
 static void toggle_chan_scanlist(void)
 {   // toggle the selected channels scanlist setting
 
@@ -86,6 +88,15 @@ static void toggle_chan_scanlist(void)
 
 static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
 {
+    processKeyFunction(Key, beep, false);
+}
+
+static void processHeldKeyFunction(const KEY_Code_t Key, const bool beep)
+{
+    processKeyFunction(Key, beep, true);
+}
+
+static void processKeyFunction(const KEY_Code_t Key, const bool beep, bool held) {
     uint8_t Vfo = gEeprom.TX_VFO;
 
 #ifdef ENABLE_FEAT_F4HWN_RESCUE_OPS
@@ -160,19 +171,35 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
             }
 
 #ifdef ENABLE_WIDE_RX
-            if(gTxVfo->Band == BAND7_470MHz && gTxVfo->pRX->Frequency < _1GHz_in_KHz) {
+            // Dirty trick to unlock >1GHz frequencies as F7+ band
+            // (why not just add a F8 band?)
+            if ((held && (gTxVfo->Band == BAND7_470MHz && gTxVfo->pRX->Frequency < _1GHz_in_KHz)) ||
+                (!held && gTxVfo->Band == BAND1_50MHz)) {
+                    gTxVfo->Band = BAND1_50MHz;
                     gTxVfo->pRX->Frequency = _1GHz_in_KHz;
                     return;
             }
 #endif
-            gTxVfo->Band += 1;
+            if (held)
+                gTxVfo->Band++;
+            else
+                gTxVfo->Band--;
 
             if (gTxVfo->Band == BAND5_350MHz && !gSetting_350EN) {
                 // skip if not enabled
-                gTxVfo->Band += 1;
-            } else if (gTxVfo->Band >= BAND_N_ELEM){
+                if (held)
+                    gTxVfo->Band++;
+                else
+                    gTxVfo->Band--;
+            }
+
+            // Boundary check
+            if (gTxVfo->Band >= BAND_N_ELEM) {
                 // go arround if overflowed
-                gTxVfo->Band = BAND1_50MHz;
+                if (held)
+                    gTxVfo->Band = BAND1_50MHz;
+                else
+                    gTxVfo->Band = BAND_N_ELEM - 1;
             }
 
             gEeprom.ScreenChannel[Vfo] = FREQ_CHANNEL_FIRST + gTxVfo->Band;
@@ -246,7 +273,7 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
             break;
 
         case KEY_6:
-            ACTION_Power();
+            ACTION_PowerIncrDecr(held);
             break;
 
         case KEY_7:
@@ -255,29 +282,45 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
 //#else
 //          toggle_chan_scanlist();
 #endif
+#ifdef ENABLE_FEAT_F4HWN_GAME
+            if(!held)
+            {
+                APP_RunBreakout();
+            }
+#endif
             break;
 
         case KEY_8:
-            gTxVfo->FrequencyReverse = gTxVfo->FrequencyReverse == false;
-            gRequestSaveChannel = 1;
+            if (held) {
+                gTxVfo->FrequencyReverse = gTxVfo->FrequencyReverse == false;
+                gRequestSaveChannel = 1;
+            }
+            else {
+                ACTION_BackLightOnDemand();
+            }
             break;
 
         case KEY_9:
-            if (RADIO_CheckValidChannel(gEeprom.CHAN_1_CALL, false, 0)) {
-                gEeprom.MrChannel[Vfo]     = gEeprom.CHAN_1_CALL;
-                gEeprom.ScreenChannel[Vfo] = gEeprom.CHAN_1_CALL;
+            if (held) {
+                if (RADIO_CheckValidChannel(gEeprom.CHAN_1_CALL, false, 0)) {
+                    gEeprom.MrChannel[Vfo]     = gEeprom.CHAN_1_CALL;
+                    gEeprom.ScreenChannel[Vfo] = gEeprom.CHAN_1_CALL;
 #ifdef ENABLE_VOICE
-                AUDIO_SetVoiceID(0, VOICE_ID_CHANNEL_MODE);
-                AUDIO_SetDigitVoice(1, gEeprom.CHAN_1_CALL + 1);
-                gAnotherVoiceID        = (VOICE_ID_t)0xFE;
+                    AUDIO_SetVoiceID(0, VOICE_ID_CHANNEL_MODE);
+                    AUDIO_SetDigitVoice(1, gEeprom.CHAN_1_CALL + 1);
+                    gAnotherVoiceID        = (VOICE_ID_t)0xFE;
 #endif
-                gRequestSaveVFO            = true;
-                gVfoConfigureMode          = VFO_CONFIGURE_RELOAD;
-                break;
-            }
+                    gRequestSaveVFO            = true;
+                    gVfoConfigureMode          = VFO_CONFIGURE_RELOAD;
+                    break;
+                }
 
-            if (beep)
-                gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
+                if (beep)
+                    gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
+            }
+            else {
+                ACTION_BackLight();
+            }
             break;
 
 #ifdef ENABLE_FEAT_F4HWN // Set Squelch F + UP or Down and Step F + SIDE1 or F + SIDE2
@@ -417,7 +460,7 @@ static void MAIN_Key_DIGITS(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
                 gWasFKeyPressed = false;
                 gUpdateStatus   = true;
 
-                processFKeyFunction(Key, false);
+                processHeldKeyFunction(Key, false);
             }
         }
         return;
@@ -575,24 +618,6 @@ static void MAIN_Key_DIGITS(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
 
     gWasFKeyPressed = false;
     gUpdateStatus   = true;
-
-    if(Key == 8)
-    {
-        ACTION_BackLightOnDemand();
-        return;
-    }
-    else if(Key == 9)
-    {
-        ACTION_BackLight();
-        return;
-    }
-    #ifdef ENABLE_FEAT_F4HWN_GAME
-    else if(Key == 7)
-    {
-        APP_RunBreakout();
-        return;
-    }
-    #endif
 
     processFKeyFunction(Key, true);
 }
