@@ -511,6 +511,12 @@ void RADIO_ConfigureSquelchAndOutputPower(VFO_Info_t *pInfo)
     // *******************************
     // output power
 
+    extern int32_t gPowerCalibrationValue;
+    if (gPowerCalibrationValue > 0) {
+        pInfo->TXP_CalculatedSetting = gPowerCalibrationValue;
+        return;
+    }
+
     Band = FREQUENCY_GetBand(pInfo->pTX->Frequency);
 
     // my eeprom calibration data 

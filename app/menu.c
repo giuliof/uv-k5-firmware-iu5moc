@@ -47,6 +47,7 @@
 #endif
 
 uint8_t gUnlockAllTxConfCnt;
+int32_t gPowerCalibrationValue = 0;
 
 #ifdef ENABLE_F_CAL_MENU
     void writeXtalFreqCal(const int32_t value, const bool update_eeprom)
@@ -442,6 +443,10 @@ int MENU_GetLimits(uint8_t menu_id, int32_t *pMin, int32_t *pMax)
         #endif
 #endif
 
+        case MENU_PCALIB:
+            *pMax = 0xFF;
+            break;
+
         default:
             return -1;
     }
@@ -466,6 +471,11 @@ void MENU_AcceptSetting(void)
     {
         default:
             return;
+
+        case MENU_PCALIB:
+            gPowerCalibrationValue = gSubMenuSelection;
+            gRequestSaveChannel = 1;
+            break;
 
         case MENU_SQL:
             gEeprom.SQUELCH_LEVEL = gSubMenuSelection;
@@ -996,6 +1006,10 @@ void MENU_ShowCurrentSetting(void)
 {
     switch (UI_MENU_GetCurrentMenuId())
     {
+        case MENU_PCALIB:
+            gSubMenuSelection = gPowerCalibrationValue;
+            break;
+
         case MENU_SQL:
             gSubMenuSelection = gEeprom.SQUELCH_LEVEL;
             break;

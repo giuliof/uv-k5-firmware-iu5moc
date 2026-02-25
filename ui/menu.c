@@ -164,6 +164,7 @@ const t_menu_item MenuList[] =
     {"SetNWR",      MENU_NOAA_S    },
 #endif
 #endif
+    {"PCalib",       MENU_PCALIB},
     // hidden menu items from here on
     // enabled if pressing both the PTT and upper side button at power-on
     {"F Lock",      MENU_F_LOCK        },
@@ -1132,6 +1133,15 @@ void UI_DisplayMenu(void)
         case MENU_SET_MET:
         case MENU_SET_GUI:
             strcpy(String, gSubMenu_SET_MET[gSubMenuSelection]); // Same as SET_MET
+            break;
+
+        case MENU_PCALIB:
+            if(gSubMenuSelection == 0) {
+                strcpy(String, gSubMenu_OFF_ON[0]);
+            }
+            else {
+                sprintf(String, "%02x", gSubMenuSelection);
+            }
             break;
 
         #ifdef ENABLE_FEAT_F4HWN_NARROWER
